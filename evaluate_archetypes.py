@@ -1,9 +1,9 @@
 """Estimate lineup-adjusted player impact and test archetype value.
 
 Inputs:
-  data/lineup_stats.csv (created by fetch_lineups.py)
-  data/team_stats.csv
-  notebooks/player_roles_kmeans.csv
+  data/roster_building/lineup_stats.csv (created by fetch_roster_data.py)
+  data/processed/clustering_features_standardized.csv
+  data/player_totals.csv and data/team_stats.csv
 
 The primary player metric is a ridge-regressed lineup net-rating contribution.
 Each 5-player lineup is an observation; player indicators are estimated jointly
@@ -29,6 +29,7 @@ from sklearn.preprocessing import OneHotEncoder
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_DIR / "data"
+RESULTS_DIR = DATA_DIR / "roster_building"
 HOLDOUT_SEASON = "2025-26"
 RAPM_ALPHA = 100.0
 GMM_FEATURES = [
@@ -205,7 +206,8 @@ def score_holdout(features, target, predictors, label):
 
 
 def main():
-    lineups = pd.read_csv(DATA_DIR / "lineup_stats.csv")
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    lineups = pd.read_csv(RESULTS_DIR / "lineup_stats.csv")
     # Reproduce the project's selected six-component, full-covariance GMM and
     # retain posterior probabilities as soft archetype memberships.
     cluster_data = pd.read_csv(DATA_DIR / "processed" / "clustering_features_standardized.csv")
@@ -221,14 +223,16 @@ def main():
         roles[f"GMM_PROB_{k}"] = probabilities[:, k]
     roles["GMM_CLUSTER"] = probabilities.argmax(axis=1)
     roles["GMM_CONFIDENCE"] = probabilities.max(axis=1)
-    roles.to_csv(DATA_DIR / "player_gmm_probabilities.csv", index=False)
+    hard_roles = roles[["PLAYER_ID", "SEASON", "GMM_CLUSTER", "GMM_CONFIDENCE"]].copy()
+    hard_roles["CLUSTER_NAME"] = hard_roles["GMM_CLUSTER"].map(GMM_NAMES)
+    hard_roles.to_csv(RESULTS_DIR / "player_gmm_hard_clusters.csv", index=False)
     print(f"Fitted six-cluster GMM (converged={gmm.converged_}; BIC={gmm.bic(cluster_data[GMM_FEATURES].to_numpy(dtype=float)):.1f}).")
     print("GMM cluster names:", GMM_NAMES)
     player_stats = pd.read_csv(DATA_DIR / "player_totals.csv")
     team_stats = pd.read_csv(DATA_DIR / "team_stats.csv")
 
     impacts = estimate_lineup_impact(lineups)
-    impacts.to_csv(DATA_DIR / "adjusted_player_impact.csv", index=False)
+    impacts.to_csv(RESULTS_DIR / "adjusted_player_impact.csv", index=False)
     print(f"Saved adjusted impact estimates for {len(impacts):,} player-seasons.")
 
     team = team_features(roles, player_stats, impacts)
@@ -262,15 +266,15 @@ def main():
         "feature": ["mean_adjusted_impact", "prior_impact_coverage"] + role_cols,
         "coefficient": assoc.coef_,
     })
-    results.to_csv(DATA_DIR / "gmm_cluster_win_associations.csv", index=False)
-    print(f"\nSaved training-season conditional associations to data/gmm_cluster_win_associations.csv")
+    results.to_csv(RESULTS_DIR / "gmm_cluster_win_associations.csv", index=False)
+    print(f"\nSaved training-season conditional associations to {RESULTS_DIR / 'gmm_cluster_win_associations.csv'}")
 
     # Holdout output is useful for later roster-model calibration.
     _, holdout = score_holdout(
         team, "W_PCT", ["mean_adjusted_impact", "prior_impact_coverage"] + role_cols,
         "Final archetype model",
     )
-    holdout.to_csv(DATA_DIR / "team_win_predictions_holdout.csv", index=False)
+    holdout.to_csv(RESULTS_DIR / "team_win_predictions_holdout.csv", index=False)
 
 
 if __name__ == "__main__":

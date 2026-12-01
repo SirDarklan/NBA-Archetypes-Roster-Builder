@@ -1,0 +1,2 @@
+train_team_seasons,holdout_teams,holdout_mae_points,holdout_r2,intercept,prior_net_rating_coefficient,coverage_coefficient,home_court_advantage_points,game_margin_residual_sd_points,observed_2025_26_games,iterations_per_schedule,random_seed
+90,30,3.4618228788790706,0.4397498610877464,-24.338407380197264,0.6234575017850811,28.438628457552337,1.726530612244898,14.046262606966524,1230,5000,42

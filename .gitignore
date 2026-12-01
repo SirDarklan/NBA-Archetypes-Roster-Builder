@@ -51,6 +51,9 @@ out/
 *.tmp
 *.bak
 *.orig
+**/.ipynb_checkpoints/
+__pycache__/
+data/roster_building/lineup_stats_partial.csv
 
 # ===== Archives =====
 *.zip

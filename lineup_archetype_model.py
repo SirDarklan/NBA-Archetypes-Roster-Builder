@@ -20,6 +20,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 PROJECT_DIR = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_DIR / "data"
+RESULTS_DIR = DATA_DIR / "roster_building"
 HOLDOUT_SEASON = "2025-26"
 TRAIN_SEASONS = {"2022-23", "2023-24", "2024-25"}
 CLUSTER_NAMES = {
@@ -110,18 +111,15 @@ def report_metrics(label, actual, predicted, weights):
 
 
 def main():
-    lineups = pd.read_csv(DATA_DIR / "lineup_stats.csv")
-    probabilities = pd.read_csv(DATA_DIR / "player_gmm_probabilities.csv")
-    probabilities["PLAYER_ID"] = probabilities["PLAYER_ID"].astype(str)
-    probabilities["GMM_CLUSTER"] = pd.to_numeric(
-        probabilities["GMM_CLUSTER"], errors="raise"
+    lineups = pd.read_csv(RESULTS_DIR / "lineup_stats.csv")
+    hard = pd.read_csv(
+        RESULTS_DIR / "player_gmm_hard_clusters.csv", dtype={"PLAYER_ID": str}
+    )
+    hard["GMM_CLUSTER"] = pd.to_numeric(
+        hard["GMM_CLUSTER"], errors="raise"
     ).astype(int)
-    impacts = pd.read_csv(DATA_DIR / "adjusted_player_impact.csv")
+    impacts = pd.read_csv(RESULTS_DIR / "adjusted_player_impact.csv")
     impacts["PLAYER_ID"] = impacts["PLAYER_ID"].astype(str)
-
-    hard = probabilities[["PLAYER_ID", "SEASON", "GMM_CLUSTER", "GMM_CONFIDENCE"]].copy()
-    hard["CLUSTER_NAME"] = hard["GMM_CLUSTER"].map(CLUSTER_NAMES)
-    hard.to_csv(DATA_DIR / "player_gmm_hard_clusters.csv", index=False)
 
     data, missing_lineups = make_lineup_features(lineups, hard)
     data = attach_prior_impact(data, impacts)
@@ -158,7 +156,7 @@ def main():
     ].copy()
     predictions = predictions.rename(columns={"NET_RATING": "observed_net_rating"})
     predictions["predicted_net_rating"] = archetype_prediction
-    predictions.to_csv(DATA_DIR / "lineup_model_holdout_predictions.csv", index=False)
+    predictions.to_csv(RESULTS_DIR / "lineup_model_holdout_predictions.csv", index=False)
 
     # Rank observed archetype mixes, scoring each at average prior-impact quality.
     # Restrict to mixes with enough historical lineup and possession support.
@@ -188,17 +186,17 @@ def main():
     )
     top_five = supported.sort_values("predicted_net_rating", ascending=False).head(5)
     top_five.insert(0, "rank", range(1, len(top_five) + 1))
-    top_five.to_csv(DATA_DIR / "top_5_archetype_mixes.csv", index=False)
+    top_five.to_csv(RESULTS_DIR / "top_5_archetype_mixes.csv", index=False)
 
     metrics = pd.DataFrame([
         {"model": "impact_only", "weighted_MAE": impact_metrics[0], "weighted_RMSE": impact_metrics[1], "weighted_R2": impact_metrics[2]},
         {"model": "impact_plus_hard_GMM_counts", "weighted_MAE": archetype_metrics[0], "weighted_RMSE": archetype_metrics[1], "weighted_R2": archetype_metrics[2]},
     ])
-    metrics.to_csv(DATA_DIR / "lineup_model_holdout_metrics.csv", index=False)
+    metrics.to_csv(RESULTS_DIR / "lineup_model_holdout_metrics.csv", index=False)
 
     print(f"Usable lineups: {len(data):,}; excluded for missing player cluster: {missing_lineups:,}.")
     print(f"Training lineups: {len(train):,}; holdout lineups: {len(test):,}.")
-    print(f"Saved top five supported mixes to {DATA_DIR / 'top_5_archetype_mixes.csv'}")
+    print(f"Saved top five supported mixes to {RESULTS_DIR / 'top_5_archetype_mixes.csv'}")
     print(top_five[["rank", "cluster_mix", "predicted_net_rating", "training_lineups", "training_possessions"]].to_string(index=False))
 
 
