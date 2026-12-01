@@ -65,6 +65,29 @@ for all included seasons, and the team holdout uses actual season playing-time
 shares. This evaluates an unseen season retrospectively, not a preseason
 forecast; a stricter holdout would fit GMM and standardization on earlier seasons
 only, then assign 2025-26 players to those learned components.
+
+## Hard-cluster lineup model
+
+To predict lineup net rating from hard GMM assignments, run:
+
+```bash
+python lineup_archetype_model.py
+```
+
+Each player is assigned to their most likely GMM cluster. A lineup is represented
+by the number of its five players in each of the six clusters. A random forest
+predicts lineup net rating from those counts and prior-season adjusted player
+impact. It trains on 2022-23 through 2024-25 and evaluates on 2025-26. The script
+also ranks five-player archetype mixes that have enough historical support.
+
+Outputs include hard player-cluster assignments, held-out lineup predictions and
+metrics, and the top five supported archetype mixes under `data/`. The current
+GMM assignments were produced from a GMM fit across all included seasons, so this
+first version's lineup holdout is not fully strict. Lineups containing any
+player without a GMM assignment are omitted; this mostly excludes low-minute
+player-seasons filtered out of the clustering input. Treat the ranked mixes as
+exploratory: the model's holdout results should be checked before using them to
+select a roster.
 This will give you a clean environment in which to work, so that everyone is working on the same thing. 
 
 You can **deactivate** your environment by running:
