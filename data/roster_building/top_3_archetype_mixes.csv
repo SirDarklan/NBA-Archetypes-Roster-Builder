@@ -1,0 +1,4 @@
+rank,cluster_0_count,cluster_1_count,cluster_2_count,cluster_3_count,cluster_4_count,cluster_5_count,training_lineups,training_possessions,observed_mean_net_rating,prior_impact_mean,prior_impact_coverage,predicted_net_rating,cluster_mix
+1,2,1,0,1,0,1,935,16955,-7.103422459893048,-0.18695437602032097,0.8353012781497261,11.486772219676766,2 Slashers; 1 3-and-D; 1 Interior Bigs; 1 Guards/Playmakers
+2,2,1,0,0,1,1,902,19738,-5.2319290465631925,-0.18695437602032097,0.8353012781497261,10.647054352077015,2 Slashers; 1 3-and-D; 1 Versatile Forward/Bigs; 1 Guards/Playmakers
+3,2,0,0,1,0,2,581,10255,-11.172461273666093,-0.18695437602032097,0.8353012781497261,10.109716005336987,2 Slashers; 1 Interior Bigs; 2 Guards/Playmakers
