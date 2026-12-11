@@ -80,10 +80,10 @@ Each player is assigned to their most likely GMM cluster. A lineup is represente
 by the number of its five players in each of the six clusters. A random forest
 predicts lineup net rating from those counts and prior-season adjusted player
 impact. It trains on 2022-23 through 2024-25 and evaluates on 2025-26. The script
-also ranks five-player archetype mixes that have enough historical support.
+also ranks the top three five-player archetype mixes with enough historical support.
 
-Outputs include hard player-cluster assignments, held-out lineup predictions and
-metrics, and the top five supported archetype mixes under `data/roster_building/`. The current
+Outputs include hard player-cluster assignments, held-out lineup metrics, and
+the top three supported archetype mixes under `data/roster_building/`. The current
 GMM assignments were produced from a GMM fit across all included seasons, so this
 first version's lineup holdout is not fully strict. Lineups containing any
 player without a GMM assignment are omitted; this mostly excludes low-minute
@@ -98,17 +98,17 @@ deactivate
 ## Roster builder
 
 The roster builder uses real NBA data to compare an impact-only baseline with
-five 10-player rosters under the same salary budget:
+three 10-player archetype-constrained rosters under the same salary budget:
 
 1. An impact-only baseline that maximizes 2024-25 adjusted lineup impact
    weighted by the planned 32/16 player minutes.
-2. Five archetype-constrained rosters. Each maximizes the same minutes-weighted
+2. Three archetype-constrained rosters. Each maximizes the same minutes-weighted
    impact measure while assigning its five starters to one particular ranked
    GMM lineup mix.
 
 The solver uses binary integer optimization, so it finds the best roster for the
 stated additive impact objective and constraints instead of relying on a greedy
-search. It solves the archetype roster once for each of the five mixes, requiring
+search. It solves the archetype roster once for each of the three mixes, requiring
 enough players in the 10-player roster to form that mix. Five players are tagged
 as the corresponding starter lineup, with the other five on the bench. The
 baseline tags its five highest-impact players as starters. Each team plan assigns
@@ -137,9 +137,9 @@ rule with `--min-lineup-minutes`.
 
 The example budget is the [NBA's published 2025-26 salary cap](https://pr.nba.com/nba-salary-cap-2025-26-season/); change it to compare other
 budget levels. This is a simplified cap constraint for a 10-player rotation,
-not a full NBA payroll/CBA model. Outputs include the joined candidate audit,
-the baseline and five archetype rosters, their 32/16 minute assignments, the
-chosen mix for each, solver status, and a summary under `data/roster_building/`. Names without matched player
+not a full NBA payroll/CBA model. Outputs include the baseline and three
+archetype rosters, their 32/16 minute assignments, the chosen mix for each,
+solver status, and a summary under `data/roster_building/`. Names without matched player
 statistics, GMM cluster, or adjusted impact are excluded so all rosters use the
 same pool. Results remain exploratory because the held-out lineup model
 currently has weak predictive performance, and the GMM was fit using all
@@ -151,7 +151,7 @@ After building the rosters, simulate each one against the completed 2025-26
 league data:
 
 ```bash
-python simulate_season.py --iterations 5000
+python simulate_season.py --iterations 1000
 ```
 
 The simulator estimates each custom roster's neutral-court margin from its
@@ -161,11 +161,10 @@ roster measure to team points per game margin; it is trained on 2022-23 through
 games using each of the 30 actual 2025-26 team schedules as a schedule template.
 Opponent strength comes from each opponent's final 2025-26 point margin, and
 home-court effect and game-to-game score noise are estimated from the 1,230
-actual 2025-26 regular-season games. The default run simulates 5,000 seasons for
+actual 2025-26 regular-season games. The default run simulates 1,000 seasons for
 each of the 30 schedules per roster.
 
-Outputs are `data/roster_building/simulation_win_summary.csv`,
-`data/roster_building/simulation_schedule_results.csv`, and
+Outputs are `data/roster_building/simulation_win_summary.csv` and
 `data/roster_building/simulation_calibration_metrics.csv`. The run also creates
 `figures/preliminary_roster_simulation_top_comparison.png`. The 2025-26 holdout calibration has a
 3.46-point-per-game MAE and R-squared of 0.44 across 30 teams. This is a

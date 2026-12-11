@@ -27,6 +27,7 @@ STARTER_MINUTES = 32
 BENCH_MINUTES = 16
 CLUSTER_COUNT = 6
 MIN_LINEUP_MINUTES = 50.0
+TOP_MIX_COUNT = 3
 
 
 def normalize_name(value):
@@ -81,8 +82,8 @@ def make_candidate_pool(salary_file=SALARY_FILE, salary_year=SALARY_YEAR):
     return pool
 
 
-def load_top_mixes(path=RESULTS_DIR / "top_5_archetype_mixes.csv"):
-    mixes = pd.read_csv(path).sort_values("rank").head(5).copy()
+def load_top_mixes(path=RESULTS_DIR / "top_3_archetype_mixes.csv"):
+    mixes = pd.read_csv(path).sort_values("rank").head(TOP_MIX_COUNT).copy()
     cluster_columns = [f"cluster_{k}_count" for k in range(CLUSTER_COUNT)]
     missing = set(cluster_columns).difference(mixes.columns)
     if missing:
@@ -238,7 +239,6 @@ def main():
         ],
         default="included",
     )
-    pool.to_csv(RESULTS_DIR / "roster_candidate_pool.csv", index=False)
     mixes = load_top_mixes()
 
     baseline, _ = solve_roster(candidates, args.budget)
@@ -275,7 +275,7 @@ def main():
     print(summary.to_string(index=False))
     if unmatched:
         print(f"Salary names without a 2024-25 NBA player match: {len(unmatched)}")
-    print(f"Saved candidate audit and roster comparison under {RESULTS_DIR}")
+    print(f"Saved roster comparison under {RESULTS_DIR}")
 
 
 if __name__ == "__main__":

@@ -201,11 +201,9 @@ def run_simulations(roster_projections, team_games, team_margins, home_advantage
         for team_id, group in team_games.groupby("TEAM_ID")
     }
     summaries = []
-    schedule_rows = []
     for projection in roster_projections.itertuples(index=False):
         all_wins = []
         mean_expected_wins = []
-        opponent_strengths = []
         team_margin = float(projection.projected_neutral_margin_per_game)
         for template_team, schedule in schedules.items():
             opponent_margin = schedule["OPPONENT_ID"].map(team_margins).to_numpy(dtype=float)
@@ -220,17 +218,6 @@ def run_simulations(roster_projections, team_games, team_margins, home_advantage
             win_probabilities = np.mean(residuals[None, :] > -expected_margin[:, None], axis=1)
             all_wins.append(simulated_wins)
             mean_expected_wins.append(float(win_probabilities.sum()))
-            opponent_strengths.append(float(opponent_margin.mean()))
-            schedule_rows.append({
-                "roster_type": projection.roster_type,
-                "schedule_template_team": schedule["TEAM_ABBREVIATION"].iloc[0],
-                "games": len(schedule),
-                "mean_opponent_2025_26_margin": float(opponent_margin.mean()),
-                "expected_wins": float(win_probabilities.sum()),
-                "simulated_mean_wins": float(simulated_wins.mean()),
-                "simulated_p10_wins": float(np.percentile(simulated_wins, 10)),
-                "simulated_p90_wins": float(np.percentile(simulated_wins, 90)),
-            })
         wins = np.concatenate(all_wins)
         summaries.append({
             "roster_type": projection.roster_type,
@@ -246,21 +233,22 @@ def run_simulations(roster_projections, team_games, team_margins, home_advantage
             "schedule_templates": len(schedules),
             "simulated_seasons": len(wins),
         })
-    return pd.DataFrame(summaries), pd.DataFrame(schedule_rows)
+    return pd.DataFrame(summaries)
 
 
 def plot_top_roster_comparison(summary, output_path):
-    """Plot the two leading GMM archetype mixes against the impact-only baseline."""
+    """Plot the top three GMM archetype mixes against the impact-only baseline."""
     comparison_order = [
+        "Impact + GMM lineup mix #3",
         "Impact + GMM lineup mix #2",
-        "Impact-only baseline",
         "Impact + GMM lineup mix #1",
+        "Impact-only baseline",
     ]
     plot_data = summary.set_index("roster_type").loc[comparison_order].reset_index()
-    colors = ["#D66B1F", "#2878A8", "#718096"]
+    colors = ["#2878A8", "#D66B1F", "#6A9F58", "#718096"]
 
-    fig, ax = plt.subplots(figsize=(12, 3.25), dpi=160)
-    for y, (row, color) in enumerate(zip(plot_data.iloc[::-1].itertuples(index=False), colors[::-1])):
+    fig, ax = plt.subplots(figsize=(12, 4.0), dpi=160)
+    for y, (row, color) in enumerate(zip(plot_data.itertuples(index=False), colors)):
         mean_wins = row.avg_82_game_wins
         lower = row.p10_82_game_wins
         upper = row.p90_82_game_wins
@@ -280,14 +268,12 @@ def plot_top_roster_comparison(summary, output_path):
 
     ax.set_yticks(
         range(len(plot_data)),
-        ["GMM mix #1", "Impact-only baseline", "GMM mix #2"],
+        ["GMM mix #3", "GMM mix #2", "GMM mix #1", "Impact-only baseline"],
     )
     ax.set_xlim(46, 64)
     ax.set_xticks(range(46, 65, 2))
     ax.tick_params(axis="both", labelsize=11)
     ax.set_xlabel("Wins in an 82-game simulated season", fontsize=12, labelpad=7)
-    ax.set_title("Average wins and simulated P10–P90 range", loc="left",
-                 fontsize=15, fontweight="bold", pad=13)
     ax.grid(axis="x", color="#D8E0E8", linewidth=0.8)
     ax.set_axisbelow(True)
     for spine in ["top", "right", "left"]:
@@ -304,7 +290,7 @@ def plot_top_roster_comparison(summary, output_path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--iterations", type=int, default=5000, help="Simulated seasons per schedule template")
+    parser.add_argument("--iterations", type=int, default=1000, help="Simulated seasons per schedule template")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--roster-file", type=Path, default=ROSTER_FILE)
     args = parser.parse_args()
@@ -318,7 +304,7 @@ def main():
     game_logs = pd.read_csv(GAME_LOG_FILE, usecols=["SEASON", "GAME_ID", "GAME_DATE", "TEAM_ID", "TEAM_ABBREVIATION", "MATCHUP", "PTS"])
     team_games = make_team_game_rows(game_logs)
     team_margins, home_advantage, residuals = game_margin_model(team_games)
-    summary, schedule_results = run_simulations(
+    summary = run_simulations(
         roster_projections, team_games, team_margins, home_advantage,
         residuals, args.iterations, args.seed,
     )
@@ -330,9 +316,8 @@ def main():
     calibration["random_seed"] = args.seed
     summary = summary.sort_values("avg_82_game_wins", ascending=False)
     summary.to_csv(RESULTS_DIR / "simulation_win_summary.csv", index=False)
-    schedule_results.to_csv(RESULTS_DIR / "simulation_schedule_results.csv", index=False)
     pd.DataFrame([calibration]).to_csv(RESULTS_DIR / "simulation_calibration_metrics.csv", index=False)
-    figure_path = PROJECT_DIR / "figures" / "preliminary_roster_simulation_top_comparison.png"
+    figure_path = PROJECT_DIR / "figures" / "roster_simulation_top_comparison.png"
     plot_top_roster_comparison(summary, figure_path)
 
     print("Forecast calibration (trained on 2022-23 through 2024-25; held out 2025-26):")

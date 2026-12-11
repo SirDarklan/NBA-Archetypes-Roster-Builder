@@ -150,14 +150,6 @@ def main():
         "Prior impact + hard GMM counts", y_test, archetype_prediction, test_weights
     )
 
-    predictions = test[
-        ["SEASON", "TEAM_ID", "TEAM_ABBREVIATION", "GROUP_ID", "GROUP_NAME", "POSS", "NET_RATING"]
-        + COUNT_COLUMNS
-    ].copy()
-    predictions = predictions.rename(columns={"NET_RATING": "observed_net_rating"})
-    predictions["predicted_net_rating"] = archetype_prediction
-    predictions.to_csv(RESULTS_DIR / "lineup_model_holdout_predictions.csv", index=False)
-
     # Rank observed archetype mixes, scoring each at average prior-impact quality.
     # Restrict to mixes with enough historical lineup and possession support.
     patterns = train.groupby(COUNT_COLUMNS, as_index=False).agg(
@@ -184,9 +176,9 @@ def main():
         ),
         axis=1,
     )
-    top_five = supported.sort_values("predicted_net_rating", ascending=False).head(5)
-    top_five.insert(0, "rank", range(1, len(top_five) + 1))
-    top_five.to_csv(RESULTS_DIR / "top_5_archetype_mixes.csv", index=False)
+    top_three = supported.sort_values("predicted_net_rating", ascending=False).head(3)
+    top_three.insert(0, "rank", range(1, len(top_three) + 1))
+    top_three.to_csv(RESULTS_DIR / "top_3_archetype_mixes.csv", index=False)
 
     metrics = pd.DataFrame([
         {"model": "impact_only", "weighted_MAE": impact_metrics[0], "weighted_RMSE": impact_metrics[1], "weighted_R2": impact_metrics[2]},
@@ -196,8 +188,8 @@ def main():
 
     print(f"Usable lineups: {len(data):,}; excluded for missing player cluster: {missing_lineups:,}.")
     print(f"Training lineups: {len(train):,}; holdout lineups: {len(test):,}.")
-    print(f"Saved top five supported mixes to {RESULTS_DIR / 'top_5_archetype_mixes.csv'}")
-    print(top_five[["rank", "cluster_mix", "predicted_net_rating", "training_lineups", "training_possessions"]].to_string(index=False))
+    print(f"Saved top three supported mixes to {RESULTS_DIR / 'top_3_archetype_mixes.csv'}")
+    print(top_three[["rank", "cluster_mix", "predicted_net_rating", "training_lineups", "training_possessions"]].to_string(index=False))
 
 
 if __name__ == "__main__":
